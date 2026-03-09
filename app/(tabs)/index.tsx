@@ -1,17 +1,20 @@
 import { useEffect, useState } from 'react';
 import {
-  View,
-  Text,
-  TextInput,
   Button,
   FlatList,
-  TouchableOpacity,
+  Image,
   Modal,
-  Image
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View
 } from 'react-native';
 
 import { File, Paths } from 'expo-file-system';
 import datosIniciales from '../../data/datos.json';
+import WebViewScreen from '../screens/WebViewScreen'; // Importar el componente WebViewScreen
+
+const BASE_IMAGE_URL = 'https://app.dropi.co/dashboard/product-details/'; // URL base hasta la sexta barra diagonal
 
 export default function HomeScreen() {
 
@@ -20,13 +23,16 @@ export default function HomeScreen() {
   const [modalAgregar, setModalAgregar] = useState(false);
   const [modalEditar, setModalEditar] = useState(false);
   const [modalBuscar, setModalBuscar] = useState(false);
+  const [modalWebView, setModalWebView] = useState(false); // Estado para controlar la visibilidad del modal WebView
+  const [webViewUrl, setWebViewUrl] = useState(''); // Estado para la URL a cargar en el WebView
 
   const [productoEditando, setProductoEditando] = useState(null);
 
   const [busqueda, setBusqueda] = useState('');
 
   const [nombre, setNombre] = useState('');
-  const [url, setUrl] = useState('');
+    const [url, setUrl] = useState('');
+  const [urlNueva, setUrlNueva] = useState(''); // Nuevo estado para la URL transformada
   const [precio, setPrecio] = useState('');
   const [descripcion, setDescripcion] = useState('');
 
@@ -73,10 +79,12 @@ export default function HomeScreen() {
   async function agregarProducto() {
     const data = await leerProductos();
 
+        const partes = url.split('/');
     data.productos.push({
       id: Date.now(),
       nombre,
       url,
+      urlNueva: `${BASE_IMAGE_URL}${partes[5] +'/'+ encodeURIComponent(nombre.trim().replace(/\s+/g, '-'))}`, // Generar la nueva URL al agregar
       precio: Number(precio),
       descripcion
     });
@@ -99,6 +107,7 @@ export default function HomeScreen() {
     setProductoEditando(producto);
     setNombre(producto.nombre);
     setUrl(producto.url);
+    setUrlNueva(producto.urlNueva || `${BASE_IMAGE_URL}${encodeURIComponent(producto.nombre)}`); // Cargar la nueva URL al editar
     setPrecio(producto.precio.toString());
     setDescripcion(producto.descripcion);
     setModalEditar(true);
@@ -107,10 +116,10 @@ export default function HomeScreen() {
   // 🔥 GUARDAR EDICIÓN
   async function guardarEdicion() {
     const data = await leerProductos();
-
+    const partes = url.split('/');
     data.productos = data.productos.map(p =>
       p.id === productoEditando.id
-        ? { ...p, nombre, url, precio: Number(precio), descripcion }
+        ? { ...p, nombre, url, urlNueva: `${BASE_IMAGE_URL}${partes[5] +'/'+ encodeURIComponent(nombre.trim().replace(/\s+/g, '-'))}`, precio: Number(precio), descripcion }
         : p
     );
 
@@ -131,6 +140,7 @@ export default function HomeScreen() {
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 15 }}>
         <Button title="Agregar" onPress={() => setModalAgregar(true)} />
         <Button title="Buscar" onPress={() => setModalBuscar(true)} />
+        <Button title="Abrir WebApp" onPress={() => { setWebViewUrl("https://app.dropi.co/auth/login"); setModalWebView(true); }} />
       </View>
 
       {/* 🔙 BOTÓN VER TODOS */}
@@ -161,10 +171,11 @@ export default function HomeScreen() {
             marginVertical: 8,
             borderRadius: 10
           }}>
+                {/* <Text> AQUI ESTAMOS {item.urlNueva}</Text>   */}
 
             <Image
-              source={{ uri: item.url }}
-              style={{ width: '100%', height: 150, borderRadius: 10 }}
+              source={{ uri: item.url }} // Usar la URL original para la imagen
+              style={{ width: '100%', height: 300, borderRadius: 10 }}
               resizeMode="cover"
             />
 
@@ -173,6 +184,12 @@ export default function HomeScreen() {
             <Text>{item.descripcion}</Text>
 
             <View style={{ flexDirection: 'row', marginTop: 10 }}>
+              <TouchableOpacity
+                onPress={() => { setWebViewUrl(item.urlNueva); setModalWebView(true); }}
+                style={{ backgroundColor: 'blue', padding: 8, marginRight: 10, borderRadius: 5 }}
+              >
+                <Text style={{ color: 'white' }}>Ver Producto</Text>
+              </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => abrirEditar(item)}
                 style={{ backgroundColor: 'orange', padding: 8, marginRight: 10, borderRadius: 5 }}
@@ -186,6 +203,7 @@ export default function HomeScreen() {
               >
                 <Text style={{ color: 'white' }}>Borrar</Text>
               </TouchableOpacity>
+
             </View>
 
           </View>
@@ -198,7 +216,8 @@ export default function HomeScreen() {
           <Text style={{ fontSize: 20, marginBottom: 20 }}>Agregar Producto</Text>
 
           <TextInput placeholder="Nombre" value={nombre} onChangeText={setNombre} style={{ borderWidth: 1, marginBottom: 10 }} />
-          <TextInput placeholder="URL Imagen" value={url} onChangeText={setUrl} style={{ borderWidth: 1, marginBottom: 10 }} />
+          <TextInput placeholder="URL Imagen Original" value={url} onChangeText={setUrl} style={{ borderWidth: 1, marginBottom: 10 }} />
+
           <TextInput placeholder="Precio" value={precio} onChangeText={setPrecio} keyboardType="numeric" style={{ borderWidth: 1, marginBottom: 10 }} />
           <TextInput placeholder="Descripción" value={descripcion} onChangeText={setDescripcion} style={{ borderWidth: 1, marginBottom: 10 }} />
 
@@ -217,12 +236,21 @@ export default function HomeScreen() {
           <Text style={{ fontSize: 20, marginBottom: 20 }}>Editar Producto</Text>
 
           <TextInput placeholder="Nombre" value={nombre} onChangeText={setNombre} style={{ borderWidth: 1, marginBottom: 10 }} />
-          <TextInput placeholder="URL Imagen" value={url} onChangeText={setUrl} style={{ borderWidth: 1, marginBottom: 10 }} />
+          <TextInput placeholder="URL Imagen Original" value={url} onChangeText={setUrl} style={{ borderWidth: 1, marginBottom: 10 }} />
+
           <TextInput placeholder="Precio" value={precio} onChangeText={setPrecio} keyboardType="numeric" style={{ borderWidth: 1, marginBottom: 10 }} />
           <TextInput placeholder="Descripción" value={descripcion} onChangeText={setDescripcion} style={{ borderWidth: 1, marginBottom: 10 }} />
 
           <Button title="Guardar Cambios" onPress={guardarEdicion} />
           <Button title="Cancelar" onPress={() => setModalEditar(false)} />
+        </View>
+      </Modal>
+
+      {/* MODAL WEBVIEW */}
+      <Modal visible={modalWebView} animationType="slide">
+        <View style={{ flex: 1 }}>
+          <WebViewScreen url={webViewUrl} />
+          <Button title="Cerrar WebApp" onPress={() => setModalWebView(false)} />
         </View>
       </Modal>
 
@@ -256,5 +284,3 @@ export default function HomeScreen() {
     </View>
   );
 }
-
-// version buena hasta aqui
